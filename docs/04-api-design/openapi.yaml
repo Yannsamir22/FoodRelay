@@ -1,0 +1,3399 @@
+openapi: 3.1.0
+info:
+  title: Food Distribution, Delivery Routing and Demand Insights API
+  version: 0.1.0
+  description: PLANNED contract (Project 16, Group 4). Nothing described here is implemented yet.
+servers:
+- url: http://localhost:8000/api/v1
+security:
+- bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      operationId: API_001
+      summary: Obtain a JWT access token
+      tags:
+      - auth
+      x-api-id: API-001
+      x-roles: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: manager@example.test
+              password: Demo-Passw0rd!
+      security: []
+  /auth/me:
+    get:
+      operationId: API_002
+      summary: Return the authenticated user
+      tags:
+      - auth
+      x-api-id: API-002
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - DRIVER
+      - CLIENT
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /users:
+    get:
+      operationId: API_003
+      summary: List user accounts
+      tags:
+      - auth
+      x-api-id: API-003
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: API_004
+      summary: Create a user account
+      tags:
+      - auth
+      x-api-id: API-004
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+            example:
+              email: driver1@example.test
+              password: Demo-Passw0rd!
+              full_name: Demo Driver
+              role: DRIVER
+              warehouse_ids:
+              - 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+  /users/{id}:
+    patch:
+      operationId: API_005
+      summary: Change role, active flag or warehouse assignments
+      tags:
+      - auth
+      x-api-id: API-005
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+            example:
+              role: DRIVER
+              is_active: false
+              warehouse_ids:
+              - 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+  /suppliers:
+    get:
+      operationId: API_006
+      summary: List suppliers
+      tags:
+      - catalog
+      x-api-id: API-006
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: API_007
+      summary: Register a supplier
+      tags:
+      - catalog
+      x-api-id: API-007
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierCreate'
+            example:
+              name: Demo Foods Cooperative
+              contact_email: sales@example.test
+              phone: +000 000 000
+  /suppliers/{id}:
+    patch:
+      operationId: API_008
+      summary: Update or deactivate a supplier
+      tags:
+      - catalog
+      x-api-id: API-008
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierUpdate'
+            example:
+              name: Demo Foods Cooperative
+              contact_email: info@example.test
+              phone: +000 000 001
+              is_active: false
+  /products:
+    get:
+      operationId: API_009
+      summary: List food products
+      tags:
+      - catalog
+      x-api-id: API-009
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - CLIENT
+      parameters:
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: API_010
+      summary: Register a food product
+      tags:
+      - catalog
+      x-api-id: API-010
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+            example:
+              sku: RICE-25KG
+              name: Rice, 25 kg bag
+              category: Grains
+              unit: bag
+              reorder_level: 20
+  /products/{id}:
+    patch:
+      operationId: API_011
+      summary: Update or deactivate a product
+      tags:
+      - catalog
+      x-api-id: API-011
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+            example:
+              name: Rice, 25 kg bag
+              category: Grains
+              unit: bag
+              reorder_level: 25
+              is_active: true
+  /warehouses:
+    get:
+      operationId: API_012
+      summary: List warehouses in scope
+      tags:
+      - catalog
+      x-api-id: API-012
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - CLIENT
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehousePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: API_013
+      summary: Create a warehouse
+      tags:
+      - catalog
+      x-api-id: API-013
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseCreate'
+            example:
+              name: Demo Central Warehouse
+              latitude: 4.0511
+              longitude: 9.7679
+  /stock/batches:
+    post:
+      operationId: API_014
+      summary: Receive a food batch
+      tags:
+      - inventory
+      x-api-id: API-014
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCreate'
+            example:
+              product_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              warehouse_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              supplier_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              batch_code: LOT-001
+              expiry_date: '2027-08-31'
+              quantity: 40
+    get:
+      operationId: API_015
+      summary: List batches
+      tags:
+      - inventory
+      x-api-id: API-015
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: expiring_within_days
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /inventory:
+    get:
+      operationId: API_016
+      summary: Stock position per product and warehouse
+      tags:
+      - inventory
+      x-api-id: API-016
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: below_reorder_level
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /inventory/movements:
+    get:
+      operationId: API_017
+      summary: Append-only movement ledger
+      tags:
+      - inventory
+      x-api-id: API-017
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: batch_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /stock/adjustments:
+    post:
+      operationId: API_018
+      summary: Record a counted correction or disposal
+      tags:
+      - inventory
+      x-api-id: API-018
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustmentCreate'
+            example:
+              batch_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              kind: DISPOSAL
+              delta: -2
+              reason: Damaged in storage
+  /orders:
+    post:
+      operationId: API_019
+      summary: Create an order
+      tags:
+      - orders
+      x-api-id: API-019
+      x-roles:
+      - ADMIN
+      - CLIENT
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreate'
+            example:
+              warehouse_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              client_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              destination_label: Synthetic Community Centre A
+              destination_latitude: 4.0611
+              destination_longitude: 9.7779
+              items:
+              - product_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+                quantity: 12
+    get:
+      operationId: API_020
+      summary: List orders in scope
+      tags:
+      - orders
+      x-api-id: API-020
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - CLIENT
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /orders/{id}:
+    get:
+      operationId: API_021
+      summary: Order with items and allocations
+      tags:
+      - orders
+      x-api-id: API-021
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - CLIENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /orders/{id}/approve:
+    post:
+      operationId: API_022
+      summary: Approve a pending order
+      tags:
+      - orders
+      x-api-id: API-022
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /orders/{id}/reject:
+    post:
+      operationId: API_023
+      summary: Reject a pending order
+      tags:
+      - orders
+      x-api-id: API-023
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+            example:
+              reason: No longer required
+  /orders/{id}/allocate:
+    post:
+      operationId: API_024
+      summary: Atomically reserve stock using FEFO
+      tags:
+      - orders
+      x-api-id: API-024
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllocationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /orders/{id}/cancel:
+    post:
+      operationId: API_025
+      summary: Cancel an order and release reservations
+      tags:
+      - orders
+      x-api-id: API-025
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - CLIENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+            example:
+              reason: No longer required
+  /vehicles:
+    get:
+      operationId: API_026
+      summary: List vehicles
+      tags:
+      - deliveries
+      x-api-id: API-026
+      x-roles:
+      - ADMIN
+      - DISPATCHER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiclePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: API_027
+      summary: Register a vehicle
+      tags:
+      - deliveries
+      x-api-id: API-027
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCreate'
+            example:
+              warehouse_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              registration_number: DEMO-001
+              description: Small van
+  /deliveries/routes/estimate:
+    post:
+      operationId: API_028
+      summary: Estimate road distance and duration
+      tags:
+      - deliveries
+      x-api-id: API-028
+      x-roles:
+      - ADMIN
+      - DISPATCHER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteEstimate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteRequest'
+            example:
+              order_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+  /deliveries:
+    post:
+      operationId: API_029
+      summary: Plan a delivery and assign driver and vehicle
+      tags:
+      - deliveries
+      x-api-id: API-029
+      x-roles:
+      - ADMIN
+      - DISPATCHER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryCreate'
+            example:
+              order_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              driver_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              vehicle_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              scheduled_at: '2027-01-15T09:00:00Z'
+              route_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+    get:
+      operationId: API_030
+      summary: List deliveries in scope
+      tags:
+      - deliveries
+      x-api-id: API-030
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - DRIVER
+      - CLIENT
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: driver_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /deliveries/{id}:
+    get:
+      operationId: API_031
+      summary: Delivery with items and event history
+      tags:
+      - deliveries
+      x-api-id: API-031
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - DRIVER
+      - CLIENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /deliveries/{id}/status:
+    patch:
+      operationId: API_032
+      summary: Apply a delivery status transition
+      tags:
+      - deliveries
+      x-api-id: API-032
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      - DRIVER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChange'
+            example:
+              status: DISPATCHED
+              reason: Recipient absent
+  /deliveries/{id}/handoff-code:
+    get:
+      operationId: API_033
+      summary: Show the one-time handoff code to the ordering client
+      tags:
+      - deliveries
+      x-api-id: API-033
+      x-roles:
+      - CLIENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoffCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /deliveries/{id}/proof:
+    post:
+      operationId: API_034
+      summary: Submit proof of handoff
+      tags:
+      - deliveries
+      x-api-id: API-034
+      x-roles:
+      - DRIVER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProofCreate'
+            example:
+              handoff_code: '000000'
+              recipient_name: Demo Recipient
+              lines:
+              - delivery_item_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+                quantity_delivered: 10
+                quantity_rejected: 2
+              note: Two bags torn
+  /deliveries/{id}/returns:
+    post:
+      operationId: API_035
+      summary: Record goods received back at the warehouse
+      tags:
+      - deliveries
+      x-api-id: API-035
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnCreate'
+            example:
+              lines:
+              - delivery_item_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+                quantity: 2
+                reason: REJECTED
+  /returns/{id}/inspection:
+    post:
+      operationId: API_036
+      summary: Record the inspection decision for a return line
+      tags:
+      - deliveries
+      x-api-id: API-036
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionCreate'
+            example:
+              decision: DISPOSE
+              note: Packaging damaged
+  /drivers:
+    get:
+      operationId: API_037
+      summary: List drivers and whether each is free
+      tags:
+      - deliveries
+      x-api-id: API-037
+      x-roles:
+      - ADMIN
+      - DISPATCHER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /insights/ai/summary:
+    post:
+      operationId: API_038
+      summary: Generate a grounded operational summary
+      tags:
+      - insights
+      x-api-id: API-038
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummaryRequest'
+            example:
+              warehouse_id: 3f6c2a10-8d1e-4b7a-9c55-1a2b3c4d5e6f
+              report_type: SHORTAGE
+              period_from: '2027-01-01'
+              period_to: '2027-01-15'
+  /insights/ai/reports/{id}:
+    get:
+      operationId: API_039
+      summary: Retrieve a stored summary with its fact snapshot
+      tags:
+      - insights
+      x-api-id: API-039
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      - DISPATCHER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /reports/reconciliation:
+    get:
+      operationId: API_040
+      summary: Reconcile stock and delivery quantities
+      tags:
+      - reports
+      x-api-id: API-040
+      x-roles:
+      - ADMIN
+      - WAREHOUSE_MANAGER
+      parameters:
+      - name: warehouse_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '500':
+          $ref: '#/components/responses/Internal'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 64
+  responses:
+    Unauthorized:
+      description: Missing, invalid or expired token, or bad credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Role or warehouse scope not permitted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource absent or not visible to the caller
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State, uniqueness or stock conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Invalid:
+      description: Input failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooMany:
+      description: Rate or attempt limit reached
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Internal:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+      required:
+      - email
+      - password
+    Token:
+      type: object
+      additionalProperties: false
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - access_token
+      - token_type
+      - expires_in
+    User:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WAREHOUSE_MANAGER
+          - DISPATCHER
+          - DRIVER
+          - CLIENT
+        is_active:
+          type: boolean
+        warehouse_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - id
+      - email
+      - full_name
+      - role
+      - is_active
+      - warehouse_ids
+    UserCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+        full_name:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WAREHOUSE_MANAGER
+          - DISPATCHER
+          - DRIVER
+          - CLIENT
+        warehouse_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - email
+      - password
+      - full_name
+      - role
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WAREHOUSE_MANAGER
+          - DISPATCHER
+          - DRIVER
+          - CLIENT
+        is_active:
+          type: boolean
+        warehouse_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    Supplier:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contact_email:
+          type:
+          - string
+          - 'null'
+          format: email
+        phone:
+          type:
+          - string
+          - 'null'
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+      - is_active
+    SupplierCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        contact_email:
+          type: string
+          format: email
+        phone:
+          type: string
+      required:
+      - name
+    SupplierUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        contact_email:
+          type: string
+          format: email
+        phone:
+          type: string
+        is_active:
+          type: boolean
+    Product:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorder_level:
+          type:
+          - integer
+          - 'null'
+        is_active:
+          type: boolean
+      required:
+      - id
+      - sku
+      - name
+      - category
+      - unit
+      - is_active
+    ProductCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorder_level:
+          type: integer
+      required:
+      - sku
+      - name
+      - category
+      - unit
+    ProductUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorder_level:
+          type: integer
+        is_active:
+          type: boolean
+    Warehouse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+      - latitude
+      - longitude
+      - is_active
+    WarehouseCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+      required:
+      - name
+      - latitude
+      - longitude
+    Batch:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        batch_code:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+        received_at:
+          type: string
+          format: date-time
+        quantity_received:
+          type: integer
+        quantity_on_hand:
+          type: integer
+        quantity_reserved:
+          type: integer
+      required:
+      - id
+      - product_id
+      - warehouse_id
+      - supplier_id
+      - batch_code
+      - expiry_date
+      - received_at
+      - quantity_received
+      - quantity_on_hand
+      - quantity_reserved
+    BatchCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        batch_code:
+          type: string
+        expiry_date:
+          type: string
+          format: date
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - product_id
+      - warehouse_id
+      - supplier_id
+      - batch_code
+      - expiry_date
+      - quantity
+    InventoryRow:
+      type: object
+      additionalProperties: false
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        product_name:
+          type: string
+        unit:
+          type: string
+        on_hand:
+          type: integer
+        reserved:
+          type: integer
+        available:
+          type: integer
+        expired:
+          type: integer
+        reorder_level:
+          type:
+          - integer
+          - 'null'
+      required:
+      - warehouse_id
+      - product_id
+      - product_name
+      - unit
+      - on_hand
+      - reserved
+      - available
+      - expired
+    Movement:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+        movement_type:
+          type: string
+          enum:
+          - RECEIPT
+          - RESERVE
+          - RELEASE
+          - DISPATCH
+          - RETURN_RECEIPT
+          - RESTOCK
+          - DISPOSAL
+          - ADJUSTMENT
+        quantity:
+          type: integer
+          minimum: 1
+        delta_on_hand:
+          type: integer
+        delta_reserved:
+          type: integer
+        reason:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - batch_id
+      - movement_type
+      - quantity
+      - delta_on_hand
+      - delta_reserved
+      - actor_id
+      - created_at
+    AdjustmentCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - ADJUSTMENT
+          - DISPOSAL
+        delta:
+          type: integer
+        reason:
+          type: string
+      required:
+      - batch_id
+      - kind
+      - delta
+      - reason
+    OrderItemIn:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - product_id
+      - quantity
+    OrderItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - product_id
+      - quantity
+    Allocation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_item_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        expiry_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - RESERVED
+          - RELEASED
+          - DISPATCHED
+      required:
+      - id
+      - order_item_id
+      - batch_id
+      - quantity
+      - expiry_date
+      - status
+    OrderCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        destination_label:
+          type: string
+        destination_latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        destination_longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemIn'
+      required:
+      - warehouse_id
+      - destination_label
+      - destination_latitude
+      - destination_longitude
+      - items
+    Order:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - ALLOCATED
+          - DISPATCHED
+          - FULFILLED
+          - PARTIALLY_FULFILLED
+          - DELIVERY_FAILED
+          - CANCELLED
+        destination_label:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Allocation'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - client_id
+      - warehouse_id
+      - status
+      - destination_label
+      - items
+      - allocations
+      - created_at
+    AllocationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - ALLOCATED
+          - DISPATCHED
+          - FULFILLED
+          - PARTIALLY_FULFILLED
+          - DELIVERY_FAILED
+          - CANCELLED
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Allocation'
+      required:
+      - order_id
+      - status
+      - allocations
+    ReasonBody:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    Vehicle:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        registration_number:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        is_active:
+          type: boolean
+      required:
+      - id
+      - warehouse_id
+      - registration_number
+      - is_active
+    VehicleCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        registration_number:
+          type: string
+        description:
+          type: string
+      required:
+      - warehouse_id
+      - registration_number
+    Driver:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        is_free:
+          type: boolean
+      required:
+      - id
+      - full_name
+      - is_free
+    RouteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        order_id:
+          type: string
+          format: uuid
+      required:
+      - order_id
+    RouteEstimate:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - ESTIMATED
+          - UNAVAILABLE
+        distance_meters:
+          type:
+          - integer
+          - 'null'
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - NO_ROUTE
+          - TIMEOUT
+          - PROVIDER_AUTH
+          - QUOTA
+          - PROVIDER_ERROR
+          - BAD_RESPONSE
+          - null
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - order_id
+      - status
+      - created_at
+    DeliveryCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        driver_id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        route_id:
+          type: string
+          format: uuid
+      required:
+      - order_id
+      - driver_id
+      - vehicle_id
+      - scheduled_at
+    DeliveryItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        allocation_id:
+          type: string
+          format: uuid
+        quantity_dispatched:
+          type: integer
+        quantity_delivered:
+          type: integer
+          minimum: 0
+        quantity_rejected:
+          type: integer
+          minimum: 0
+      required:
+      - id
+      - allocation_id
+      - quantity_dispatched
+      - quantity_delivered
+      - quantity_rejected
+    DeliveryEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        from_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - PLANNED
+          - DISPATCHED
+          - IN_TRANSIT
+          - ARRIVED
+          - DELIVERED
+          - PARTIALLY_DELIVERED
+          - FAILED
+          - CANCELLED
+          - null
+        to_status:
+          type: string
+          enum:
+          - PLANNED
+          - DISPATCHED
+          - IN_TRANSIT
+          - ARRIVED
+          - DELIVERED
+          - PARTIALLY_DELIVERED
+          - FAILED
+          - CANCELLED
+        actor_id:
+          type: string
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - to_status
+      - actor_id
+      - created_at
+    Delivery:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        driver_id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        route_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PLANNED
+          - DISPATCHED
+          - IN_TRANSIT
+          - ARRIVED
+          - DELIVERED
+          - PARTIALLY_DELIVERED
+          - FAILED
+          - CANCELLED
+        scheduled_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryItem'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryEvent'
+      required:
+      - id
+      - order_id
+      - driver_id
+      - vehicle_id
+      - status
+      - scheduled_at
+      - items
+      - events
+    StatusChange:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - DISPATCHED
+          - IN_TRANSIT
+          - ARRIVED
+          - FAILED
+          - CANCELLED
+        reason:
+          type: string
+      required:
+      - status
+    HandoffCode:
+      type: object
+      additionalProperties: false
+      properties:
+        delivery_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+      required:
+      - delivery_id
+      - code
+    ProofLine:
+      type: object
+      additionalProperties: false
+      properties:
+        delivery_item_id:
+          type: string
+          format: uuid
+        quantity_delivered:
+          type: integer
+          minimum: 0
+        quantity_rejected:
+          type: integer
+          minimum: 0
+      required:
+      - delivery_item_id
+      - quantity_delivered
+      - quantity_rejected
+    ProofCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        handoff_code:
+          type: string
+        recipient_name:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProofLine'
+        note:
+          type: string
+      required:
+      - handoff_code
+      - recipient_name
+      - lines
+    ReturnLine:
+      type: object
+      additionalProperties: false
+      properties:
+        delivery_item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          enum:
+          - REJECTED
+          - UNDELIVERED
+          - DAMAGED
+          - MISSING
+      required:
+      - delivery_item_id
+      - quantity
+      - reason
+    ReturnCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnLine'
+      required:
+      - lines
+    ReturnItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        delivery_item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          enum:
+          - REJECTED
+          - UNDELIVERED
+          - DAMAGED
+          - MISSING
+        inspection_status:
+          type: string
+          enum:
+          - PENDING
+          - RESTOCKED
+          - DISPOSED
+          - LOST
+      required:
+      - id
+      - delivery_item_id
+      - quantity
+      - reason
+      - inspection_status
+    ReturnList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnItem'
+      required:
+      - items
+    InspectionCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum:
+          - RESTOCK
+          - DISPOSE
+        note:
+          type: string
+      required:
+      - decision
+      - note
+    SummaryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        report_type:
+          type: string
+          enum:
+          - INVENTORY
+          - SHORTAGE
+          - DELIVERY
+        period_from:
+          type: string
+          format: date
+        period_to:
+          type: string
+          format: date
+      required:
+      - warehouse_id
+      - report_type
+      - period_from
+      - period_to
+    Fact:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        value:
+          type: integer
+        unit:
+          type: string
+      required:
+      - id
+      - label
+      - value
+      - unit
+    Section:
+      type: object
+      additionalProperties: false
+      properties:
+        heading:
+          type: string
+        text:
+          type: string
+        fact_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - heading
+      - text
+      - fact_ids
+    Output:
+      type: object
+      additionalProperties: false
+      properties:
+        headline:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Section'
+        missing_data:
+          type: array
+          items:
+            type: string
+      required:
+      - headline
+      - sections
+      - missing_data
+    AiReport:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        report_type:
+          type: string
+          enum:
+          - INVENTORY
+          - SHORTAGE
+          - DELIVERY
+        source:
+          type: string
+          enum:
+          - AI
+          - FALLBACK
+        fallback_reason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - TIMEOUT
+          - PROVIDER_AUTH
+          - QUOTA
+          - PROVIDER_ERROR
+          - BLOCKED
+          - INCOMPLETE
+          - VALIDATION_FAILED
+          - NOT_CONFIGURED
+          - null
+        facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Fact'
+        output:
+          $ref: '#/components/schemas/Output'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - report_type
+      - source
+      - facts
+      - output
+      - created_at
+    ReconProduct:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        opening:
+          type: integer
+        received:
+          type: integer
+        dispatched:
+          type: integer
+        restocked:
+          type: integer
+        adjusted:
+          type: integer
+        closing:
+          type: integer
+        ledger_matches:
+          type: boolean
+      required:
+      - product_id
+      - opening
+      - received
+      - dispatched
+      - restocked
+      - adjusted
+      - closing
+      - ledger_matches
+    ReconDelivery:
+      type: object
+      additionalProperties: false
+      properties:
+        delivery_id:
+          type: string
+          format: uuid
+        dispatched:
+          type: integer
+        delivered:
+          type: integer
+        rejected:
+          type: integer
+        returned:
+          type: integer
+        lost:
+          type: integer
+        outstanding:
+          type: integer
+      required:
+      - delivery_id
+      - dispatched
+      - delivered
+      - rejected
+      - returned
+      - lost
+      - outstanding
+    Reconciliation:
+      type: object
+      additionalProperties: false
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconProduct'
+        deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconDelivery'
+      required:
+      - warehouse_id
+      - from
+      - to
+      - products
+      - deliveries
+    UserPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    SupplierPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    ProductPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    WarehousePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warehouse'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    BatchPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    InventoryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryRow'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    MovementPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Movement'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    OrderPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    VehiclePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    DriverPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Driver'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    DeliveryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delivery'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - request_id
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+            request_id:
+              type: string
